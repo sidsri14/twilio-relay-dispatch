@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RelayDispatch — Twilio ConversationRelay Voice AI Agent</title>
+  <style>
+    :root {
+      --bg: #080d16;
+      --panel: #0f1726;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #f22f46;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .badge {
+      background: rgba(242, 47, 70, 0.16);
+      color: #ff6b7d;
+      border: 1px solid rgba(242, 47, 70, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .grid {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    h2 { margin: 0 0 12px; font-size: 16px; color: #f8fafc; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:hover { border-color: var(--cyan); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.warn { background: rgba(245, 158, 11, 0.18); border-color: var(--amber); color: #fcd34d; }
+    .transcript {
+      height: 290px;
+      overflow-y: auto;
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .msg { padding: 8px 12px; border-radius: 8px; max-width: 88%; font-size: 13px; }
+    .msg.caller { align-self: flex-end; background: #1d4ed8; color: #fff; }
+    .msg.agent { align-self: flex-start; background: #1e293b; border: 1px solid #334155; }
+    .msg.sys { align-self: center; background: rgba(56, 189, 248, 0.12); color: var(--cyan); font-size: 12px; }
+    .input-row { display: flex; gap: 8px; }
+    input[type="text"] {
+      flex: 1;
+      background: #060a12;
+      border: 1px solid #334155;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .keypad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
+    .log-box {
+      height: 190px;
+      overflow-y: auto;
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #a5f3fc;
+    }
+    .ticket {
+      border: 1px solid #334155;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #0b1220;
+      font-size: 13px;
+    }
+    .ticket.P1_URGENT { border-left-color: var(--amber); }
+    .ticket.P2_ROUTINE { border-left-color: var(--green); }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong style="font-size:18px;">RelayDispatch</strong>
+      <span class="badge">Twilio ConversationRelay · Track 1 Voice AI Agent</span>
+    </div>
+    <div class="muted" id="modeStatus">Browser ConversationRelay Simulator (connects to /ws/relay when hosted locally)</div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Live Voice & ConversationRelay Call</h2>
+      <div class="controls">
+        <button class="primary" id="startCallBtn">Start Call (Setup)</button>
+        <button id="micBtn">Speak (Web Speech)</button>
+        <button class="warn" id="interruptBtn">Simulate Barge-In (interrupt)</button>
+        <button id="endCallBtn">Hang Up</button>
+      </div>
+      <div class="controls">
+        <button class="scenario" data-text="Burst pipe under my kitchen sink in unit 402!">Scenario: P0 Burst Pipe (Unit 402)</button>
+        <button class="scenario" data-text="I smell gas near the stove in unit 705!">Scenario: P0 Gas Leak (Unit 705)</button>
+        <button class="scenario" data-text="My key snapped and I am locked out of unit 118.">Scenario: P1 Lockout (Unit 118)</button>
+      </div>
+      <div class="transcript" id="transcript"></div>
+      <div class="input-row">
+        <input type="text" id="promptInput" placeholder="Speak or type caller utterance (e.g. 'Water is flooding unit 402')..." />
+        <button class="primary" id="sendBtn">Send Prompt</button>
+      </div>
+      <div class="keypad" aria-label="DTMF Keypad">
+        <button class="dtmf" data-d="1">1</button><button class="dtmf" data-d="2">2</button><button class="dtmf" data-d="3">3</button>
+        <button class="dtmf" data-d="4">4</button><button class="dtmf" data-d="5">5</button><button class="dtmf" data-d="6">6</button>
+        <button class="dtmf" data-d="7">7</button><button class="dtmf" data-d="8">8</button><button class="dtmf" data-d="9">9</button>
+        <button class="dtmf" data-d="*">*</button><button class="dtmf" data-d="0">0</button><button class="dtmf" data-d="#">#</button>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:20px;">
+      <div class="card">
+        <h2>Dispatched Emergency Tickets</h2>
+        <div id="ticketsList"><div class="muted">No tickets dispatched yet. Start a call to triage an emergency.</div></div>
+      </div>
+      <div class="card">
+        <h2>ConversationRelay WebSocket Frame Trace</h2>
+        <div class="log-box" id="frameLog"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PROPERTIES = [
+      { unit: "402", building: "Harborview Lofts", shutoffLocation: "under the kitchen sink behind the left panel" },
+      { unit: "118", building: "Oakridge Commons", shutoffLocation: "in the hallway utility closet next to the breaker box" },
+      { unit: "705", building: "Skyline Tower", shutoffLocation: "behind the bathroom access hatch" },
+    ];
+    const TECHS = {
+      plumbing: { name: "Elena Vance", eta: 18 },
+      electrical: { name: "Marcus Cole", eta: 22 },
+      hvac: { name: "Devon Brooks", eta: 30 },
+      locksmith: { name: "Samira Patel", eta: 15 },
+      general: { name: "Elena Vance", eta: 25 },
+    };
+
+    let callActive = false;
+    let currentUnit = null;
+    let currentProp = null;
+    let dtmfBuf = "";
+    let seq = 1000;
+    let lastSpokenPrefix = "";
+    const tickets = [];
+
+    const transcriptEl = document.getElementById("transcript");
+    const frameLogEl = document.getElementById("frameLog");
+    const ticketsEl = document.getElementById("ticketsList");
+    const promptInput = document.getElementById("promptInput");
+
+    function logFrame(dir, payload) {
+      const line = `[${new Date().toLocaleTimeString()}] ${dir} ${JSON.stringify(payload)}`;
+      const div = document.createElement("div");
+      div.textContent = line;
+      frameLogEl.appendChild(div);
+      frameLogEl.scrollTop = frameLogEl.scrollHeight;
+    }
+
+    function addMsg(cls, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${cls}`;
+      div.textContent = text;
+      transcriptEl.appendChild(div);
+      transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    }
+
+    function speak(text) {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function renderTickets() {
+      if (!tickets.length) return;
+      ticketsEl.innerHTML = tickets.map((t) => `
+        <div class="ticket ${t.priority}">
+          <strong>${t.ticketId} · ${t.priority}</strong> (${t.trade.toUpperCase()})<br/>
+          Unit ${t.unit} · Tech: <strong>${t.tech.name}</strong> (ETA ${t.tech.eta} min)<br/>
+          <span class="muted">${t.issue}</span>
+        </div>
+      `).join("");
+    }
+
+    function triage(text) {
+      const s = text.toLowerCase();
+      if (/\bgas\b|smell gas|carbon monoxide/.test(s)) {
+        return { trade: "hvac", priority: "P0_CRITICAL", safety: "Evacuate immediately, do not flip switches, and call 911 once outside." };
+      }
+      if (/spark|smoke|fire|burning|power out/.test(s)) {
+        return { trade: "electrical", priority: "P0_CRITICAL", safety: "Stay clear of the breaker panel and shut off main power only if safe." };
+      }
+      if (/burst|flood|gushing|leak|pipe/.test(s)) {
+        return { trade: "plumbing", priority: "P0_CRITICAL", safety: "Close the main water shutoff valve right away." };
+      }
+      if (/locked out|lockout|key snapped/.test(s)) {
+        return { trade: "locksmith", priority: "P1_URGENT", safety: null };
+      }
+      return { trade: "general", priority: "P2_ROUTINE", safety: null };
+    }
+
+    function agentReply(text) {
+      lastSpokenPrefix = text.slice(0, Math.max(12, Math.floor(text.length * 0.45)));
+      logFrame("OUT", { type: "text", token: text, last: true });
+      addMsg("agent", text);
+      speak(text);
+    }
+
+    function handlePrompt(text) {
+      if (!callActive) startCall();
+      logFrame("IN ", { type: "prompt", voicePrompt: text });
+      addMsg("caller", text);
+
+      const m = text.match(/\b(?:unit|apt|suite|#)?\s*(\d{3})\b/i);
+      if (m) {
+        currentUnit = m[1];
+        currentProp = PROPERTIES.find((p) => p.unit === currentUnit) || null;
+      }
+
+      const tri = triage(text);
+      const hasIssue = tri.priority !== "P2_ROUTINE" || /\b(broken|leak|water|heat|lock|power|pipe|sink|door)\b/i.test(text);
+      if (!currentUnit) {
+        agentReply(`${tri.safety ? tri.safety + " " : ""}What is your 3-digit unit number so I can dispatch a ${tri.trade} technician?`);
+        return;
+      }
+      if (!hasIssue) {
+        agentReply(`Got it, unit ${currentUnit}. What maintenance or emergency issue are you calling about?`);
+        return;
+      }
+
+      seq += 1;
+      const tech = TECHS[tri.trade] || TECHS.general;
+      const ticket = { ticketId: `DSP-${seq}`, unit: currentUnit, trade: tri.trade, priority: tri.priority, tech, issue: text };
+      tickets.unshift(ticket);
+      renderTickets();
+
+      const shutoff = tri.trade === "plumbing" && currentProp ? ` Your water shutoff valve is ${currentProp.shutoffLocation}.` : "";
+      agentReply(`${tri.safety ? tri.safety + shutoff + " " : ""}I created ${tri.priority.replace("_", " ")} ticket ${ticket.ticketId} for unit ${currentUnit}. ${tech.name} is dispatched and will arrive in ${tech.eta} minutes.`);
+    }
+
+    function startCall() {
+      callActive = true;
+      currentUnit = null;
+      currentProp = null;
+      dtmfBuf = "";
+      logFrame("IN ", { type: "setup", callSid: "CA-SIM-" + Date.now().toString().slice(-6), from: "+14155550100" });
+      addMsg("sys", "Call connected via Twilio ConversationRelay.");
+      agentReply("RelayDispatch emergency maintenance line. Please state your unit number or enter it on your keypad, and tell me what happened.");
+    }
+
+    document.getElementById("startCallBtn").onclick = startCall;
+    document.getElementById("endCallBtn").onclick = () => {
+      if (!callActive) return;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      logFrame("OUT", { type: "end", handoffData: JSON.stringify({ tickets: tickets.length }) });
+      addMsg("sys", "Call ended.");
+      callActive = false;
+    };
+    document.getElementById("interruptBtn").onclick = () => {
+      if (!callActive) return;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      logFrame("IN ", { type: "interrupt", utteranceUntilInterrupt: lastSpokenPrefix, durationUntilInterruptMs: 840 });
+      addMsg("sys", `Barge-in interrupt! Context rolled back to: "${lastSpokenPrefix}"`);
+    };
+    document.getElementById("sendBtn").onclick = () => {
+      const val = promptInput.value.trim();
+      if (!val) return;
+      promptInput.value = "";
+      handlePrompt(val);
+    };
+    promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("sendBtn").click();
+    });
+    document.querySelectorAll(".scenario").forEach((btn) => {
+      btn.onclick = () => handlePrompt(btn.dataset.text);
+    });
+    document.querySelectorAll(".dtmf").forEach((btn) => {
+      btn.onclick = () => {
+        if (!callActive) startCall();
+        const d = btn.dataset.d;
+        logFrame("IN ", { type: "dtmf", digit: d });
+        if (d !== "#") dtmfBuf += d;
+        if (dtmfBuf.length === 3 || d === "#") {
+          const prop = PROPERTIES.find((p) => p.unit === dtmfBuf);
+          currentUnit = dtmfBuf;
+          currentProp = prop || null;
+          dtmfBuf = "";
+          agentReply(`Verified unit ${currentUnit}${prop ? " at " + prop.building : ""}. What issue are you experiencing?`);
+        }
+      };
+    });
+    document.getElementById("micBtn").onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        addMsg("sys", "Web SpeechRecognition not supported in this browser; type or use scenarios below.");
+        return;
+      }
+      const rec = new SR();
+      rec.lang = "en-US";
+      rec.onresult = (e) => handlePrompt(e.results[0][0].transcript);
+      rec.start();
+    };
+  </script>
+</body>
+</html>
